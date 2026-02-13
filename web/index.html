@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polymarket x Balancer Vault</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem; max-width: 900px; }
+    input, textarea, button { width: 100%; margin-top: 0.5rem; padding: 0.6rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+    .small { font-size: 0.85rem; color: #555; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>Polymarket + Balancer Vault Trade UI</h1>
+  <p>Connect wallet, create proxy, and execute one-transaction flash-trade flow.</p>
+
+  <button id="connectBtn">Connect Wallet</button>
+  <div class="small" id="wallet">Not connected</div>
+
+  <div class="card">
+    <h3>Proxy</h3>
+    <button id="createProxyBtn">Create Proxy Address</button>
+    <div class="small" id="proxyOut">-</div>
+  </div>
+
+  <div class="card">
+    <h3>Flash Trade</h3>
+    <div class="grid">
+      <div>
+        <label>Token address (loan asset)</label>
+        <input id="token" placeholder="0x..." />
+      </div>
+      <div>
+        <label>Loan amount (wei)</label>
+        <input id="amount" placeholder="1000000000000000000" />
+      </div>
+    </div>
+
+    <label>Trade target contract (Polymarket exchange/router)</label>
+    <input id="tradeTarget" placeholder="0x..." />
+
+    <label>Trade calldata (hex)</label>
+    <textarea id="tradeData" rows="5" placeholder="0x..."></textarea>
+
+    <button id="runTradeBtn">Run Flash Trade</button>
+    <div class="small" id="tradeOut">-</div>
+  </div>
+
+  <script>
+    const backend = "http://localhost:3001";
+    let account = null;
+
+    document.getElementById("connectBtn").onclick = async () => {
+      if (!window.ethereum) return alert("Install a wallet like MetaMask");
+      const [addr] = await window.ethereum.request({ method: "eth_requestAccounts" });
+      account = addr;
+      document.getElementById("wallet").innerText = `Connected: ${addr}`;
+    };
+
+    document.getElementById("createProxyBtn").onclick = async () => {
+      if (!account) return alert("Connect wallet first");
+      const res = await fetch(`${backend}/api/proxy/create`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ user: account })
+      });
+      const json = await res.json();
+      document.getElementById("proxyOut").innerText = JSON.stringify(json, null, 2);
+    };
+
+    document.getElementById("runTradeBtn").onclick = async () => {
+      const payload = {
+        tokens: [document.getElementById("token").value.trim()],
+        amounts: [document.getElementById("amount").value.trim()],
+        tradeCalls: [{
+          target: document.getElementById("tradeTarget").value.trim(),
+          value: "0",
+          data: document.getElementById("tradeData").value.trim()
+        }]
+      };
+
+      const res = await fetch(`${backend}/api/trade/flash`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      document.getElementById("tradeOut").innerText = JSON.stringify(json, null, 2);
+    };
+  </script>
+</body>
+</html>
